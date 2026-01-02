@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Grad Job Tracker 2026</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f4f7f6; padding: 15px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        .container { max-width: 100%; padding: 0; }
+        .card { border: none; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 15px; }
+        
+        /* Mobile Optimization: Hide table on small screens, show cards instead */
+        @media (max-width: 768px) {
+            .desktop-table { display: none; }
+            .mobile-card { display: block; background: white; padding: 15px; border-radius: 12px; margin-bottom: 10px; border-left: 5px solid #0d6efd; }
+        }
+        @media (min-width: 769px) {
+            .mobile-card { display: none; }
+        }
+
+        .jd-text { color: #666; font-size: 0.9rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .bin-container { background: #fff5f5; padding: 15px; border-radius: 12px; border: 1px dashed #feb2b2; margin-top: 30px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="mb-0">🎓 Job Tracker 2026</h4>
+        <button onclick="exportToCSV()" class="btn btn-sm btn-success">📊 Excel</button>
+    </div>
+    
+    <div class="card">
+        <div class="card-body">
+            <div class="row g-2">
+                <div class="col-6"><input type="text" id="company" class="form-control" placeholder="Company"></div>
+                <div class="col-6"><input type="text" id="role" class="form-control" placeholder="Role"></div>
+                <div class="col-12"><input type="url" id="link" class="form-control" placeholder="Job Link (Paste URL)"></div>
+                <div class="col-12"><textarea id="desc" class="form-control" rows="2" placeholder="Job Description..."></textarea></div>
+                <div class="col-12"><button onclick="addJob()" class="btn btn-primary w-100">Add Application</button></div>
+            </div>
+        </div>
+    </div>
+
+    <input type="text" id="search" class="form-control mb-3" placeholder="🔍 Search..." onkeyup="render()">
+
+    <div id="jobList">
+        <div class="table-container desktop-table bg-white p-3 rounded shadow-sm">
+            <table class="table table-hover">
+                <thead><tr><th>Company</th><th>Role</th><th>Action</th></tr></thead>
+                <tbody id="jobTableBody"></tbody>
+            </table>
+        </div>
+        <div id="mobileContainer"></div>
+    </div>
+
+    <div class="bin-container">
+        <h6 class="text-danger">🗑️ Recycle Bin</h6>
+        <div id="binList"></div>
+    </div>
+</div>
+
+<script>
+    let jobs = JSON.parse(localStorage.getItem('myJobs')) || [];
+    let bin = JSON.parse(localStorage.getItem('myBin')) || [];
+
+    function addJob() {
+        const company = document.getElementById('company').value;
+        const role = document.getElementById('role').value;
+        if(!company || !role) return alert("Fill in Company and Role");
+
+        const job = {
+            id: Date.now(),
+            company: company,
+            role: role,
+            link: document.getElementById('link').value,
+            desc: document.getElementById('desc').value,
+            date: new Date().toLocaleDateString()
+        };
+
+        jobs.push(job);
+        saveAndRender();
+        ['company', 'role', 'link', 'desc'].forEach(id => document.getElementById(id).value = '');
+    }
+
+    function moveToBin(id) {
+        if (confirm("Move to bin?")) {
+            const index = jobs.findIndex(j => j.id === id);
+            bin.push(jobs.splice(index, 1)[0]);
+            saveAndRender();
+        }
+    }
+
+    function restoreJob(id) {
+        const index = bin.findIndex(j => j.id === id);
+        jobs.push(bin.splice(index, 1)[0]);
+        saveAndRender();
+    }
+
+    function permanentDelete(id) {
+        if (confirm("Delete forever?")) {
+            bin = bin.filter(j => j.id !== id);
+            saveAndRender();
+        }
+    }
+
+    function saveAndRender() {
+        localStorage.setItem('myJobs', JSON.stringify(jobs));
+        localStorage.setItem('myBin', JSON.stringify(bin));
+        render();
+    }
+
+    function render() {
+        const term = document.getElementById('search').value.toLowerCase();
+        const mobileContainer = document.getElementById('mobileContainer');
+        const desktopBody = document.getElementById('jobTableBody');
+        const binList = document.getElementById('binList');
+
+        mobileContainer.innerHTML = '';
+        desktopBody.innerHTML = '';
+        binList.innerHTML = '';
+
+        const filtered = jobs.filter(j => j.company.toLowerCase().includes(term) || j.role.toLowerCase().includes(term));
+
+        filtered.forEach(j => {
+            // Render Mobile Card
+            mobileContainer.innerHTML += `
+                <div class="mobile-card shadow-sm">
+                    <div class="d-flex justify-content-between">
+                        <strong>${j.company}</strong>
+                        <small class="text-muted">${j.date}</small>
+                    </div>
+                    <div class="mb-1">${j.role}</div>
+                    <div class="jd-text mb-2">${j.desc}</div>
+                    <div class="d-flex justify-content-between">
+                        <a href="${j.link}" target="_blank" class="btn btn-sm btn-outline-primary">Open Link</a>
+                        <button onclick="moveToBin(${j.id})" class="btn btn-sm btn-outline-danger">Delete</button>
+                    </div>
+                </div>`;
+            
+            // Render Desktop Row
+            desktopBody.innerHTML += `
+                <tr>
+                    <td>${j.company}</td>
+                    <td>${j.role}</td>
+                    <td><button onclick="moveToBin(${j.id})" class="btn btn-sm btn-danger">X</button></td>
+                </tr>`;
+        });
+
+        bin.forEach(j => {
+            binList.innerHTML += `
+                <div class="d-flex justify-content-between align-items-center mb-2 p-2 bg-white rounded border">
+                    <small>${j.company}</small>
+                    <div>
+                        <button onclick="restoreJob(${j.id})" class="btn btn-sm btn-link p-0 text-success">Restore</button>
+                        <button onclick="permanentDelete(${j.id})" class="btn btn-sm btn-link p-0 text-danger ms-2">Delete Forever</button>
+                    </div>
+                </div>`;
+        });
+    }
+
+    function exportToCSV() {
+        let csv = "Company,Role,Link,Description,Date\n";
+        jobs.forEach(j => {
+            csv += `"${j.company}","${j.role}","${j.link}","${j.desc.replace(/"/g, '""')}","${j.date}"\n`;
+        });
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Jobs_Export.csv`;
+        a.click();
+    }
+
+    render();
+</script>
+
+</body>
+</html>
